@@ -40,3 +40,7 @@ def tree(folder):
 manifest = {'reefCommit': commit, 'files': {p.name: digest(p) for p in sorted(base.iterdir()) if p.is_file()},
             'homeWeb': tree(home/'dist'), 'reefWeb': tree(reef/'dist/visual-lab/reef-canyon-compact')}
 (base/'manifest.json').write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+'\n')
+
+for archive in base.iterdir():
+    if archive.suffix in {'.zip','.gz'}:
+        archive.chmod(0o444)

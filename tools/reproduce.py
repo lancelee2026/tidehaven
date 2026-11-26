@@ -25,7 +25,13 @@ def run(*args, cwd):
 for folder, installed in [(home, args.installed_home), (reef, args.installed_reef),
         (reef/'apps/blue-hour', args.installed_reef/'apps/blue-hour' if args.installed_reef else None)]:
     if installed:
-        shutil.copytree(installed/'node_modules', folder/'node_modules', symlinks=True, dirs_exist_ok=True,
+        target = folder/'node_modules'
+        source = (installed/'node_modules').resolve(strict=True)
+        if target.resolve() == source:
+            continue
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(source, target, symlinks=True,
                         ignore=shutil.ignore_patterns('.cache','.DS_Store'))
     else:
         run('npm', 'ci' if (folder/'package-lock.json').exists() else 'install', cwd=folder)

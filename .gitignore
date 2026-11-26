@@ -6,3 +6,5 @@ work/
 qa/evidence/
 release/
 node_modules/
+__pycache__/
+*.pyc
