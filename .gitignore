@@ -1,0 +1,8 @@
+.DS_Store
+baselines/*.zip
+baselines/*.gz
+build/
+work/
+qa/evidence/
+release/
+node_modules/
