@@ -1,0 +1,16 @@
+:root{color-scheme:dark;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#e8e9df;background:#172725}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden}
+[hidden]{display:none!important}
+#world,iframe,#curtain{position:fixed;inset:0;width:100%;height:100%;border:0}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible{outline:2px solid #ffdfaa;outline-offset:3px}
+#travel{position:fixed;top:max(18px,env(safe-area-inset-top));right:max(22px,env(safe-area-inset-right));border:1px solid #ffffff45;border-radius:24px;background:#202722b8;backdrop-filter:blur(12px);color:#faf3e2;padding:9px 16px;font-size:13px;letter-spacing:.07em;min-height:40px}
+body[data-scene=dive] #travel{right:auto;left:50%;transform:translateX(-50%);background:#123438d9}
+#travel:hover{border-color:#fff9}
+#curtain{display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 44% 68%,#3b4942 0%,#273a38 27%,#17282c 60%,#122027 100%)}
+body[data-scene=dive] #curtain{background:radial-gradient(ellipse at 55% 20%,#315f61 0%,#1a4048 42%,#102b34 85%)}
+.arrival h1{margin:0;font:400 clamp(27px,4vw,44px)/1.4 "Songti SC","STSong",serif;letter-spacing:.15em;text-indent:.15em;color:#ede4cf}
+.arrival p{font-size:13px;line-height:1.65;letter-spacing:.06em;color:#d0d7cf;max-width:34ch;margin:16px auto 22px}
+.arrival button{padding:8px 17px;background:transparent;border:1px solid #d7e5da61;border-radius:20px;margin:0 4px;font-size:13px}
+@media(max-width:520px){#travel{top:max(17px,env(safe-area-inset-top));right:15px;font-size:12px;padding:8px 12px}}
