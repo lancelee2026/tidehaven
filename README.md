@@ -1,46 +1,37 @@
-# 海下拾光 · 北岬与浅礁
+# 海下拾光 · 北岬海岸
 
-**HS09 · 0.1.0 · T00 按钮切换实验。** 灯塔与海底捕捞的连续空间连接仍待开发。 从北岬守望屋的拱窗边出发，到近岸浅礁潜水，再回到出发时站立的位置。两处场景沿用原工程的模型、材质、光照、动画和输入。
+HS09-T01。窗前看到的灯塔在北岬东侧。守望屋的门位于房间右侧，出门沿草径走到灯塔前，向西下坡到木码头。小船可以驶到原《海下拾光》的浅礁，潜水捞到的扇贝和螃蟹可以带回岸。
 
-## 从 GitHub 克隆后构建
+## 启动试玩
 
-小屋原版来自 [northlight-watch-house v1.0.0](https://github.com/lancelee2026/northlight-watch-house/releases/tag/v1.0.0)，海底原版来自 [bluetime 的 72c124f](https://github.com/lancelee2026/bluetime/commit/72c124f6d396ff4caee53944c37db42bcc63d807)。
+解压整个交接包，双击 Mac 根目录的 **启动试玩.command**。也可以在本目录运行命令，再用桌面 Chrome 打开 [北岬海岸](http://127.0.0.1:4191/)。运行随包成品需要 Python 3 和 WebGL 2，成品资源均在本地。
 
-GitHub 源码检出后，用有仓库读取权限的账号登录 GitHub CLI，在项目目录下载固定基线，再运行构建。构建时会核对归档的 SHA-256。
+```sh
+python3 tools/serve.py --no-open
+```
+
+| 地点 | 操作 |
+|---|---|
+| 守望屋、海岸 | 用鼠标拖动环顾，WASD 行走。门朝东，走过门槛后向左下坡。V 切换晴天和暴雨夜。 |
+| 码头 | 靠近泊位的小船，按 F 登船。 |
+| 船上 | W 前进、S 倒车，A/D 转舵。离开码头后，按 F 从船舷入水。 |
+| 水中 | 拖动环顾，WASD 游动，Q 下潜、E 上浮。浅礁有扇贝和螃蟹。靠近、稳住视线，根据提示采集。 |
+| 返岸 | 浮到船边，按 R 收进船舱，F 登船。驶回原泊位，F 下船，沿步道返回屋内。 |
+
+首次从屋内开始。在同一浏览器、同一地址和端口刷新可恢复最近站位、天气、船位和渔获。试玩录屏、晴雨截图、原图对照、测试记录及按世界坐标绘制的地图在 `qa/t01/`。本轮设计、验证范围和已知限制见 [T01 交接](docs/T01-交接.md)。
+
+## 源码和固定基线
+
+在融合仓库的 `t01/coastal-world` 分支开发。原小屋为 [Northlight v1.0.0](https://github.com/lancelee2026/northlight-watch-house/releases/tag/v1.0.0)，海底为 [Bluetime 72c124f](https://github.com/lancelee2026/bluetime/commit/72c124f6d396ff4caee53944c37db42bcc63d807)。`baselines/manifest.json` 记录两套原工程交接物的校验值。离线包内含基线，从 GitHub 克隆后可另行获取。
 
 ```sh
 gh release download t00-v0.1.0 --repo lancelee2026/tidehaven --dir baselines \
   --pattern northlight-handoff.zip --pattern cabin.js.gz \
   --pattern reef-source.tar.gz --pattern reef-preview.zip
-python3 tools/build.py
-python3 tools/serve.py --no-open
+python3 t01/build.py
+python3 tools/serve.py
 ```
 
-## 试玩
+源码重建使用 Node.js、npm、Python 3.12 或更新版、Pillow 和 jpegtran。`t01/build.py` 先验 SHA-256，再解压出独立工作副本，应用室内门洞和 reef-canyon 改造、构建两套渲染模块、输出 `build-t01/`。新增美术位于 `t01/coast-art.js` 和 `t01/art/`，贴图来源随附于 `sources.json`。
 
-在 Mac 上解压整个交接包，双击根目录的 **启动试玩.command**，用桌面 Chrome 打开出现的本机地址。运行成品需要 Python 3 和支持 WebGL 2 的浏览器。也可以在本目录运行以下命令。
-
-```sh
-python3 tools/serve.py --no-open
-```
-
-打开 <http://127.0.0.1:4189/>。服务仅监听本机。运行已打包的成品无需联网或安装 npm 依赖。
-
-- **屋里**　拖动环顾，WASD 行走，右下角切晴天或暴雨夜。右上角「出海潜水」进入浅礁。H 隐藏或恢复界面。
-- **海里**　拖动调整视线，WASD 游动，Q 下潜，E 上浮。按原版规则靠近并捕捞，满袋后上浮卸袋。顶部「回小屋」返回。潜水音效从首次交互启动。
-- **再次进入**　本次页面内记住离开小屋前的天气、站位和朝向。海底位置、渔获和进度写入独立本地存档。刷新先回小屋初始机位，下次潜水读取最近的海底记录。保持同一浏览器、同一地址和端口可续玩。
-
-## 交接目录
-
-| 路径 | 内容 |
-|---|---|
-| `build/` | 可运行静态站，入口为根 `index.html`，通过本地 HTTP 服务打开 |
-| `web/` | 双场景入口、单场景路由、加载与重试，以及局部状态适配 |
-| `baselines/` | 原小屋交接 ZIP、海底 Git 源码归档和原预览 ZIP、拆分版小屋脚本及 SHA-256 清单 |
-| `docs/T00-验收.md` | 原版溯源、兼容决策、重建步骤、验收范围与回退办法 |
-| `docs/产品与工程总纲-v2.0.md` | 负责人提供的产品总纲 |
-| `qa/evidence/` | 新试玩的晴夜、水下、上浮截图，连续录屏，以及原版/接入版成对截图与机器记录 |
-| `tools/`、`qa/` | 组装、复核源码、运行、归档及浏览器回归脚本 |
-| `BUILD_ID.json`、`history.bundle` | ZIP 中这一次构建的确切 Git 提交，以及独立分支的历史 |
-
-原小屋交接包内另有 2400 × 1500 晴天及暴雨夜截图、37.5 秒小屋游览和原工程制作文档。本次双场景连续录屏为 1440 × 900 的无声画面，文件名为「小屋与浅礁-无剪辑.mp4」。船只、实体码头、小镇交易和家装属于后续阶段。
+T00 的构建、源代码和存档独立。需要对照时运行 `python3 tools/build.py` 和 `python3 tools/serve.py --t00`，使用 4189 端口。详见 [T00 实验记录](docs/T00-验收.md)。

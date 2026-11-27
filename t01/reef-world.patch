@@ -1,0 +1,464 @@
+--- a/main.ts
++++ b/main.ts
+@@ -1,4 +1,5 @@
+ import './style.css';
++import {createWorldDriver} from './world-driver.js';
+ import { CatchLog } from './catch-log';
+ import { installDiveControls } from './dive-controls';
+ import { installDiveEntry } from './dive-entry';
+@@ -32,6 +33,10 @@
+ 
+ let renderer: CanyonRenderer;
+ let shore: ShoreCatch;
++let driver: ReturnType<typeof createWorldDriver>;
++function swimming() {
++  return driver && (driver.mode()==='DIVE' || driver.mode()==='SWIM_SURFACE');
++}
+ let t = 0, last = 0, lastDraw = 0, frame = 0, draws = 0;
+ let nextCheckpoint=0;
+ let ready = false, paused = false, lost = false;
+@@ -80,9 +85,24 @@
+   if(now-lastDraw<(relaxed?30:10))return;
+   const raw=last?(now-last)*.001:0;
+   const dt=Math.min(.057,raw);
+-  t+=dt;
++  t=parent.tideWorld.time();
+   last=lastDraw=now;
++  const dry=driver.tick(dt,t);
++  renderer.setCoast(t, Number(driver.night()), driver.boat(), parent.tideWorld.inside());
+   const previous:[number,number,number]=[...view.pos];
++  let waveOffset=0;
++  if (dry) {
++    // The walk/boat controller has resolved elevation and shore collisions.
++    // No swimming inertia or automatic capture may run on those coordinates.
++    thrust=slide=lift=0;
++    scuba=false;
++    renderer.breathEffort=0;
++    renderer.advance(t,view);
++    renderer.aim(view);
++    waveOffset=view.pos[1]-surfaceHeight(view.pos[0],view.pos[2],t);
++    sound.setMedium(1);
++    sound.setCurrent(0,0);
++  } else {
+   const turning=t-turnAt<.13;
+   const guided=t<guideUntil;
+   if(guided)view.pitch+=(aimPitch-view.pitch)*(1-Math.exp(-dt*12));
+@@ -134,9 +154,10 @@
+   view.pos[1]+=(thrust*Math.sin(swimPitch)*speed+lift*1.38)*dt;
+ 
+   renderer.advance(t,view);
+-  collide(view.pos,previous,surface+.22);
++  collide(view.pos,previous,surfaceHeight(view.pos[0],view.pos[2],t)+.22);
+   const travelled=dt?Math.hypot(view.pos[0]-previous[0],view.pos[1]-previous[1],view.pos[2]-previous[2])/dt:0;
+-  const waveOffset=view.pos[1]-surfaceHeight(view.pos[0],view.pos[2],t);
++  driver.afterSwim(dt,t);
++  waveOffset=view.pos[1]-surfaceHeight(view.pos[0],view.pos[2],t);
+   const propulsion=Math.hypot(forward*limit,lateral*limit,vertical);
+   const breathingLoad=Math.min(1,propulsion,travelled/1.25);
+   renderer.breathEffort=breathingLoad*(sprint.active?2:1);
+@@ -152,6 +173,8 @@
+     nextCheckpoint=now+1500;
+     void log.checkpoint(view);
+   }
++  }
++  document.body.dataset.motion=driver.mode();
+   renderer.render(view,t,scuba,true);
+   if(t>4&&raw<.5) {
+     slow=raw>.075?slow+raw:Math.max(0,slow-.14);
+@@ -262,12 +285,12 @@
+ addEventListener('blur',resetInput);
+ addEventListener('orientationchange',resetInput);
+ addEventListener('hashchange',()=>{if(location.hash==='#credits')resetInput();});
+-addEventListener('pagehide',()=>{resetInput();if(ready&&!atEntry())void log.checkpoint(view);});
++addEventListener('pagehide',()=>{resetInput();if(ready&&swimming()&&!atEntry())void log.checkpoint(view);});
+ stage.addEventListener('contextmenu',event=>{if(!(event.target as Element)?.closest('#credits'))event.preventDefault();});
+ document.addEventListener('visibilitychange',()=>{
+   sound.setActive(!paused&&!document.hidden);
+   if(document.hidden){
+-    if(ready&&!atEntry())void log.checkpoint(view);
++    if(ready&&swimming()&&!atEntry())void log.checkpoint(view);
+     cancelAnimationFrame(frame);resetInput();
+   }else if(ready){
+     last=lastDraw=0;
+@@ -285,14 +308,7 @@
+     await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+     renderer=new CanyonRenderer(canvas,side=>sound.breath(side));
+     await Promise.all([renderer.ready,log.load()]);
+-    const saved=log.position;
+-    if(saved){
+-      view.pos=[...saved.pos];
+-      view.yaw=saved.yaw;
+-      view.pitch=saved.pitch;
+-      renderer.advance(0,view);
+-      collide(view.pos,view.pos,surface+.22);
+-    }
++    driver=createWorldDriver({view,canvas,log,sound,renderer,surfaceHeight});
+     renderer.shallow.bindDepletion(log.depleted,(id,seconds)=>log.deplete(id,seconds));
+     controls.setLandscape(log.landscape);
+     if(location.hash==='#credits')location.hash='game';
+--- a/index.html
++++ b/index.html
+@@ -30,7 +30,7 @@
+ <div id="secondary-locks" aria-hidden="true"></div>
+ <div id="catch-bag" hidden>
+   <span id="bag-count"></span>
+-  <span id="bag-rise-hint" role="status" hidden><span aria-hidden="true">↑</span> 浮出水面</span>
++  <span id="bag-rise-hint" role="status" hidden><span aria-hidden="true">↑</span> 浮出水面，回船卸货</span>
+ </div>
+ <div id="bag-rise-arrow" aria-hidden="true" hidden><span></span></div>
+ <p id="dive-summary" role="status" hidden></p>
+--- a/style.css
++++ b/style.css
+@@ -114,3 +114,8 @@
+ #swim-pad[data-sprint-state=recenter]:before{opacity:.86}
+ #skill-panel:not([hidden])~#swim-pad{pointer-events:none;opacity:.32}
+ .at-entry #dive-rank,.at-entry #catch-bag,.at-entry #secondary-locks,.at-entry #skill-panel{visibility:hidden}
++
++/* Diving instruments appear only while the player is in the sea. */
++body:is([data-motion="WALK"],[data-motion="BOAT"]) :is(#task-strip,#dive-rank,#skill-panel,#catch-bag,#bag-rise-arrow,#dive-summary,#swim-guide,#catch-cue,#swim-pad,#secondary-locks,#depth){display:none!important}
++#coast-controls{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;color:#fff6df;font:12px/1.4 system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px 6px #10201c;pointer-events:none}#coast-controls button{pointer-events:auto;border:1px solid #fff6;background:#19302fdf;color:inherit;padding:9px 15px;border-radius:22px}#coast-controls [hidden],#coast-controls[hidden]{display:none!important}.land-mode :is(#task-strip,#catch-bag,#dive-rank,#swim-guide,#swim-pad,#catch-cue,#secondary-locks,#bag-rise-arrow,#dive-summary,#depth,#landscape),.interior-view #dive-stage>:not(canvas){visibility:hidden!important}.land-mode #dive-stage .head .brand{visibility:hidden}
++#coast-controls{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;color:#fff6df;font:12px/1.4 system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px 6px #10201c;pointer-events:none}#coast-controls button{pointer-events:auto;border:1px solid #fff6;background:#19302fdf;color:inherit;padding:9px 15px;border-radius:22px}#coast-controls [hidden],#coast-controls[hidden]{display:none!important}.land-mode :is(#task-strip,#catch-bag,#dive-rank,#swim-guide,#swim-pad,#catch-cue,#secondary-locks,#bag-rise-arrow,#dive-summary,#depth,#landscape),.interior-view #dive-stage>:not(canvas){visibility:hidden!important}.land-mode #dive-stage .head .brand{visibility:hidden}
+--- a/snorkel.ts
++++ b/snorkel.ts
+@@ -283,11 +283,10 @@
+       this.submersed=true;
+       this.summary.hidden=true;
+       this.escapedAt=this.life.escapes;
+-    }else if(surfaced&&(this.submersed||this.log.bagSize)){
++    }else if(surfaced&&this.submersed){
+       this.submersed=false;
+-      const haul=this.log.unload();
+-      if(haul.count){
+-        this.summary.textContent='本趟收获 '+haul.count+' 件 · '+haul.points+' 分';
++      if(this.log.bagSize){
++        this.summary.textContent='随身携带 '+this.log.bagSize+' 件 · 可在船边收舱';
+         this.summary.hidden=false;
+         this.summaryUntil=t+4.5;
+       }
+--- a/catch-log.ts
++++ b/catch-log.ts
+@@ -56,12 +56,14 @@
+   position?: DivePosition;
+   depleted: Record<string,number>;
+   bag: string[];
++  cargo: string[];
+   divePoints: number;
+   ranks: ReturnType<typeof freshRanks>;
+ };
+ 
+-const empty = (): Profile => ({ version: 3, bag: [], divePoints: 0, ranks: freshRanks(), task: 'mixed', catches: Object.fromEntries(taskList.map(task=>[task,[] as string[]])) as Profile['catches'], totals: emptyCounts(), score: 0, tasks: 0, cleared: [], assigned: false, guideSeen: false, landscape: false, extras: [], depleted: {} });
+-const key = 'blue-hour.snorkel.v1';
++const empty = (): Profile => ({ version: 3, bag: [], cargo: [], divePoints: 0, ranks: freshRanks(), task: 'mixed', catches: Object.fromEntries(taskList.map(task=>[task,[] as string[]])) as Profile['catches'], totals: emptyCounts(), score: 0, tasks: 0, cleared: [], assigned: false, guideSeen: false, landscape: false, extras: [], depleted: {} });
++const key = 'tidehaven.t01.harvest.v1';
++const maximumCargo=32;
+ type Host = {
+   getStorage?: (input: { key: string }) => Promise<{ data?: string | null }>;
+   setStorage?: (input: { key: string; data: string }) => Promise<unknown>;
+@@ -121,6 +123,11 @@
+   if (validIds(extras,extraLimit)) profile.extras = [...new Set(extras)];
+   const level=levelAt(profile.score);
+   if (validIds(value.bag,capacityAt(level))) profile.bag=[...new Set<string>(value.bag)];
++  if(value.cargo!==undefined){
++    if(!validIds(value.cargo,maximumCargo))throw new Error('船舱记录损坏');
++    // The same animal can respawn after a cooldown; preserve each landed item.
++    profile.cargo=[...value.cargo];
++  }
+   if (count(value.divePoints)&&value.divePoints<=profile.score&&profile.bag.length) profile.divePoints=value.divePoints;
+   let remaining=skillPoints(level);
+   for(const skill of skills){
+@@ -156,17 +163,7 @@
+ 
+   async load() {
+     try {
+-      const xhs = (window as Window & { xhs?: { miniTool?: Host } }).xhs;
+-      this.inHost = !!xhs?.miniTool;
+-      this.host = xhs?.miniTool;
+-      let raw: string|null|undefined;
+-      if(this.inHost){
+-        const host=this.host;
+-        if(typeof host?.getStorage!=='function'||typeof host.setStorage!=='function')throw new Error('Storage unavailable');
+-        const read=async ()=>(await within(host.getStorage!({key}))).data;
+-        try {raw=await read();} catch {raw=await read();}
+-        if(raw!==null&&typeof raw!=='string')throw new Error('Unexpected storage response');
+-      }else raw=localStorage.getItem(key);
++      const raw=localStorage.getItem(key);
+       this.profile = parse(raw);
+     } catch {
+       this.canSave = false;
+@@ -193,18 +190,15 @@
+     return this.save();
+   }
+   private save() {
+-    const data = JSON.stringify(this.profile);
+-    this.writes = this.writes.then(async () => {
+-      if (!this.canSave) return;
+-      try {
+-        if (this.inHost) await within(this.host!.setStorage!({ key, data }));
+-        else localStorage.setItem(key, data);
+-        this.saveFailed=false;
+-      } catch {
+-        this.saveFailed=true;
+-        // A later checkpoint can still save the complete current profile.
+-      }
+-    });
++    // The Web integration has a synchronous per-profile commit. Captures and
++    // transfers are durable before another input or navigation can run.
++    if(!this.canSave)return this.writes;
++    try{
++      localStorage.setItem(key,JSON.stringify(this.profile));
++      this.saveFailed=false;
++    }catch{
++      this.saveFailed=true;
++    }
+     return this.writes;
+   }
+ 
+@@ -262,14 +256,26 @@
+     void this.save();
+     return {gained,task:report?.task??false,unlocked:report?.unlocked??[]};
+   }
+-  unload() {
+-    const report={count:this.bagSize,points:this.profile.divePoints};
+-    if(report.count){
+-      this.profile.bag=[];
+-      this.profile.divePoints=0;
+-      void this.save();
+-    }
+-    return report;
++  get cargoSize(){return this.profile.cargo.length;}
++
++  transferToBoat(atBoat:boolean,capacity=maximumCargo){
++    if(!atBoat||!this.canSave||!Number.isInteger(capacity)||capacity<0)return 0;
++    const count=Math.min(this.bagSize,Math.max(0,Math.min(capacity,maximumCargo)-this.cargoSize));
++    if(!count)return 0;
++    const next={...this.profile,bag:this.profile.bag.slice(count),
++      cargo:[...this.profile.cargo,...this.profile.bag.slice(0,count)]};
++    if(!next.bag.length)next.divePoints=0;
++    // One value contains both inventories. Failed storage or a repeated click
++    // must never move the same capture twice or remove an unpersisted item.
++    try{
++      localStorage.setItem(key,JSON.stringify(next));
++    }catch{
++      this.saveFailed=true;
++      return 0;
++    }
++    this.profile=next;
++    this.saveFailed=false;
++    return count;
+   }
+   get unlocked() {
+     const { totals, tasks } = this.profile;
+--- a/engine.ts
++++ b/engine.ts
+@@ -22,8 +22,10 @@
+ import {bedTile, nearestOasis, OceanTiles, sectorPlants, shallowSite, shoreEntry, type HabitatKind, type Oasis} from './open-water';
+ import {turtleArt,fishArt} from './assets';
+ import {rigTurtleFlippers,turtleCycle,turtleRouteTime} from './turtle-swim';
+-import { atmosphere, surfaceHeight, surfaceWaves } from './surface-view';
++import { atmosphere, stormWater, surfaceHeight, surfaceWaves } from './surface-view';
+ import {crestFoam} from './surface-foam';
++import {buildCoast} from './coast-art.js';
++import {rainField} from './reef-weather';
+ declare const REEF_TEXTURE_ASSETS: Record<string,string>|undefined;
+ declare const REEF_CROP_KELP_ATLAS: boolean|undefined;
+ const textureAssets=typeof REEF_TEXTURE_ASSETS==='undefined'?{}:REEF_TEXTURE_ASSETS;
+@@ -59,6 +61,27 @@
+ export class CanyonRenderer{
+  mode='webgl' as const;quality=1;drawCalls=0;triangles=0;shadowUpdates=0;shadowDraws=0;ready:Promise<void>;
+  private gpu:TT.WebGLRenderer;private scene=new T.Scene();private underwaterScene=new T.Group();private camera=new T.PerspectiveCamera(62,1,.045,240);private sun=new T.DirectionalLight(0xffefda,2.78);private time={value:0};private eye={value:new T.Vector3()};private caustic={value:null as TT.Texture|null};private atlas={value:null as TT.Texture|null};private rockTexture={value:null as TT.Texture|null};private rockRelief={value:null as TT.Texture|null};private sandTexture={value:null as TT.Texture|null};private sandRelief={value:null as TT.Texture|null};private generated=coldSmokeTextures();private terrainGroup:TT.Group;private ocean:OceanTiles;private life:SeaLife;private coral!:TT.MeshStandardMaterial;
++ private coast:ReturnType<typeof buildCoast>;
++ private coastNight={value:0};
++ private skyFill=new T.HemisphereLight(0xb3e5f2,0x697e75,1.70);
++ private rain:ReturnType<typeof rainField>;
++ private sunDayColor=new T.Color(0xffefda);
++ private sunNightColor=new T.Color(0xa3bad5);
++
++ setWorldFov(degrees:number){
++  if(Number.isFinite(degrees)&&Math.abs(this.camera.fov-degrees)>.001){
++   this.camera.fov=degrees;
++   this.camera.updateProjectionMatrix();
++  }
++ }
++ setCoast(t:number,night:number,boat:unknown,inside:boolean){
++  this.coastNight.value=night;stormWater.value=night;
++  this.sun.intensity=2.78*(1-night)+.22*night;
++  this.sun.color.copy(this.sunDayColor).lerp(this.sunNightColor,night);
++  this.skyFill.intensity=1.70*(1-night)+.35*night;
++  this.skyFill.color.setHex(night>.5?0xa5bcd2:0xb3e5f2);
++  this.coast.update(t,night,boat,inside);
++ }
+  get lifeCounts(){return this.life.sightings;}
+  get maxWildlifeHeight(){
+   let height=this.life.maxSwimmerHeight;
+@@ -92,8 +115,10 @@
+  private textures:TT.Texture[]=[];private geometries:TT.BufferGeometry[]=[];private materials:TT.Material[]=[];private lightDir=new T.Vector3(-.45,.86,-.25).normalize();private lightX=new T.Vector3().crossVectors(new T.Vector3(0,1,0),this.lightDir).normalize();private lightY=new T.Vector3().crossVectors(this.lightDir,this.lightX);private scratch=new T.Vector3();private center=new T.Vector3();private look=new T.Vector3();
+  constructor(public canvas:HTMLCanvasElement,onBreath?:(side:number)=>void){const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'low-power'})||canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'low-power'});if(!context)throw Error('WebGL unavailable');if(!('texImage3D' in context)&&!context.getExtension('OES_standard_derivatives'))throw Error('WebGL derivatives unavailable');
+   this.gpu=new T.WebGLRenderer({canvas,context:context as WebGLRenderingContext,antialias:true,alpha:false});this.gpu.outputColorSpace=T.SRGBColorSpace;this.gpu.toneMapping=T.ACESFilmicToneMapping;this.gpu.toneMappingExposure=1.08;this.gpu.shadowMap.enabled=true;this.gpu.shadowMap.autoUpdate=false;this.gpu.shadowMap.type=T.PCFShadowMap;
+-  this.scene.add(new T.HemisphereLight(0xb3e5f2,0x697e75,1.70));this.sun.castShadow=true;this.sun.shadow.mapSize.set(1536,1536);Object.assign(this.sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:.5,far:100});this.sun.shadow.normalBias=.010;this.sun.shadow.bias=-.00010;this.scene.add(this.sun,this.sun.target,this.underwaterScene);this.textures.push(...Object.values(this.generated));
++  this.scene.add(this.skyFill);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1536,1536);Object.assign(this.sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:.5,far:100});this.sun.shadow.normalBias=.010;this.sun.shadow.bias=-.00010;this.scene.add(this.sun,this.sun.target,this.underwaterScene);this.textures.push(...Object.values(this.generated));
+   this.makeSky();
++  this.coast=buildCoast(this.scene,this.gpu);
++  this.rain=rainField(this.scene);
+   this.foam=crestFoam(this.time,this.generated.detail);
+   this.scene.add(this.foam);
+   this.geometries.push(this.foam.geometry);
+@@ -204,7 +229,7 @@
+   return geometry;
+  }
+  private art(a:{vertices:number[];indices:number[];scales:number[]}|PackedModel){if('data' in a)return this.packed(a);const p=[],n=[],uv=[];for(let i=0;i<a.vertices.length;i+=8){for(let j=0;j<3;j++)p.push(a.vertices[i+j]/a.scales[j]);for(let j=3;j<6;j++)n.push(a.vertices[i+j]/a.scales[j]);uv.push(a.vertices[i+6]/a.scales[6],a.vertices[i+7]/a.scales[7]);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(a.indices);g.computeBoundingSphere();g.computeBoundingBox();this.geometries.push(g);return g;}
+- private lightWater(m:TT.MeshStandardMaterial){m.onBeforeCompile=(s:Shader)=>{Object.assign(s.uniforms,{uOceanTime:this.time,uWaterNoise:{value:this.generated.noise},uCaustic:this.caustic,uAtlas:this.atlas,uRock:this.rockTexture,uRockRelief:this.rockRelief,uSand:this.sandTexture,uSandRelief:this.sandRelief,uGravel:this.gravel,uDetail:{value:this.generated.detail}});s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 oceanWorld;varying vec3 oceanNormal;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvec4 oceanVertex=vec4(transformed,1.);vec3 oceanLocalNormal=objectNormal;\n#ifdef USE_INSTANCING\n oceanVertex=instanceMatrix*oceanVertex;oceanLocalNormal=mat3(instanceMatrix)*oceanLocalNormal;\n#endif\n oceanWorld=(modelMatrix*oceanVertex).xyz;oceanNormal=normalize(mat3(modelMatrix)*oceanLocalNormal);');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 oceanWorld;varying vec3 oceanNormal;uniform sampler2D uCaustic,uAtlas,uRock,uRockRelief,uSand,uSandRelief,uDetail,uGravel;\n'+water+surfaceWaves+waveFocus);this.softShadow(s);s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
++ private lightWater(m:TT.MeshStandardMaterial){m.onBeforeCompile=(s:Shader)=>{Object.assign(s.uniforms,{uStormWater:stormWater,uOceanTime:this.time,uWaterNoise:{value:this.generated.noise},uCaustic:this.caustic,uAtlas:this.atlas,uRock:this.rockTexture,uRockRelief:this.rockRelief,uSand:this.sandTexture,uSandRelief:this.sandRelief,uGravel:this.gravel,uDetail:{value:this.generated.detail}});s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 oceanWorld;varying vec3 oceanNormal;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvec4 oceanVertex=vec4(transformed,1.);vec3 oceanLocalNormal=objectNormal;\n#ifdef USE_INSTANCING\n oceanVertex=instanceMatrix*oceanVertex;oceanLocalNormal=mat3(instanceMatrix)*oceanLocalNormal;\n#endif\n oceanWorld=(modelMatrix*oceanVertex).xyz;oceanNormal=normalize(mat3(modelMatrix)*oceanLocalNormal);');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 oceanWorld;varying vec3 oceanNormal;uniform sampler2D uCaustic,uAtlas,uRock,uRockRelief,uSand,uSandRelief,uDetail,uGravel;\n'+water+surfaceWaves+waveFocus);this.softShadow(s);s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+   if(cameraPosition.y>8.78 && lensWaterline(cameraPosition,normalize(oceanWorld-cameraPosition),uOceanTime)>0.)discard;
+   float depth=max(0.,9.-oceanWorld.y);
+   vec2 footprint=oceanWorld.xz-vec2(.366,.203)*depth;
+@@ -580,7 +605,7 @@
+  }
+  private readonly daylightTexture={value:null as TT.Texture|null};
+  private makeSky(){
+-  const uniforms={uDaylight:this.daylightTexture,uWaterNoise:{value:this.generated.noise},uSurfaceDetail:{value:this.generated.detail},uOceanTime:this.time};
++  const uniforms={uCoastNight:this.coastNight,uDaylight:this.daylightTexture,uWaterNoise:{value:this.generated.noise},uSurfaceDetail:{value:this.generated.detail},uStormWater:stormWater,uOceanTime:this.time};
+   const vertexShader='varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+   const geometry=new T.SphereGeometry(185,32,20);
+   const light=new T.ShaderMaterial({
+@@ -629,7 +654,7 @@
+   for(let i=0;i<position.count;i++)position.setXYZ(i,stretch(position.getX(i)),0,stretch(position.getZ(i)));
+   geometry.computeBoundingSphere();
+   const material=new T.ShaderMaterial({
+-   uniforms:{uOceanTime:this.time,uDaylight:this.daylightTexture,uSurfaceDetail:{value:this.generated.detail},uWaterNoise:{value:this.generated.noise}},
++   uniforms:{uCoastNight:this.coastNight,uStormWater:stormWater,uOceanTime:this.time,uDaylight:this.daylightTexture,uSurfaceDetail:{value:this.generated.detail},uWaterNoise:{value:this.generated.noise}},
+    vertexShader:`varying vec3 wp;uniform float uOceanTime;${surfaceWaves}
+    void main(){
+     wp=(modelMatrix*vec4(position,1.)).xyz;
+@@ -665,6 +690,19 @@
+   this.materials.push(material);this.geometries.push(geometry);
+   this.waterSurface=new T.Mesh(geometry,material);
+   this.waterSurface.position.y=shallowSite.waterline;
++  // The original sky computes the daylight water radiance. Lay down a real
++  // depth surface so submerged rocks, quay piles and the hull disappear below it.
++  // Its opaque pass runs after the sky and before the world's opaque meshes.
++  const depth=new T.ShaderMaterial({
++   uniforms:{uStormWater:stormWater,uOceanTime:this.time},vertexShader:material.vertexShader,
++   fragmentShader:'void main(){gl_FragColor=vec4(0.);}',side:T.FrontSide,
++   colorWrite:false,depthWrite:true,
++  });
++  const waterDepth=new T.Mesh(geometry,depth);
++  waterDepth.name='coast-water-depth';
++  waterDepth.renderOrder=-5;
++  this.waterSurface.add(waterDepth);
++  this.materials.push(depth);
+   this.scene.add(this.waterSurface);
+  }
+  private async load(materials:Record<'tm'|'fm'|'dolphinMat'|'conchMat'|'starMat'|'bottomMat'|'tangMat'|'butterflyMat'|'schoolMat'|'urchinMat'|'abaloneMat'|'eelMat'|'wreckMat'|'crabMaterial',TT.MeshStandardMaterial>){
+@@ -797,7 +835,10 @@
+   this.waterSurface.position.z=v.pos[2];
+   const fromWave=v.pos[1]-surfaceHeight(v.pos[0],v.pos[2],t);
+   this.underwaterScene.visible=fromWave<.115;
+-  this.waterSurface.visible=this.underwaterScene.visible;
++  this.waterSurface.visible=true;
++  this.waterSurface.material.visible=this.underwaterScene.visible;
++  this.waterSurface.children[0].visible=fromWave>.115;
++  this.rain(t,this.coastNight.value,fromWave>.07);
+   this.meniscus.visible=Math.abs(fromWave)<.135;
+   this.foam.visible=fromWave>-.075;
+   this.eye.value.copy(this.camera.position);
+@@ -822,6 +863,12 @@
+    this.center.set(x,Math.min(v.pos[1],sandFloor(x,z)+2),z);
+    const size=36/this.sun.shadow.mapSize.x,lx=Math.round(this.center.dot(this.lightX)/size)*size,ly=Math.round(this.center.dot(this.lightY)/size)*size,lz=this.center.dot(this.lightDir);this.sun.target.position.copy(this.lightX).multiplyScalar(lx).addScaledVector(this.lightY,ly).addScaledVector(this.lightDir,lz);this.sun.position.copy(this.sun.target.position).addScaledVector(this.lightDir,60);this.gpu.shadowMap.needsUpdate=true;this.shadowUpdates++;
+   }
++  if(!this.underwaterScene.visible){
++    this.center.set(v.pos[0],v.pos[1],v.pos[2]);
++    this.sun.target.position.copy(this.center);
++    this.sun.position.copy(this.center).addScaledVector(this.lightDir,55);
++    this.gpu.shadowMap.needsUpdate=true;
++  }
+   this.gpu.render(this.scene,this.camera);this.triangles=this.gpu.info.render.triangles;this.drawCalls=this.gpu.info.render.calls;
+  }
+  project(p:[number,number,number]):[number,number,number]{this.scratch.set(...p).sub(this.camera.position);const d=this.scratch.dot(this.camera.getWorldDirection(this.look));this.scratch.set(...p).project(this.camera);return [this.scratch.x,this.scratch.y,d];}
+--- a/surface-view.ts
++++ b/surface-view.ts
+@@ -1,23 +1,26 @@
+ import { shallowSite } from './open-water';
+ 
++export const stormWater = {value:0};
++
+ export function surfaceHeight(x:number,z:number,t:number) {
+-  return shallowSite.waterline + .072*Math.sin(.59*x+.42*z-t*1.18)
+-    + .033*Math.sin(-.43*x+1.03*z-t*1.54)+.013*Math.sin(1.51*x+.91*z-t*2.21);
++  return shallowSite.waterline + (1+1.85*stormWater.value)*(.072*Math.sin(.59*x+.42*z-t*1.18)
++    + .033*Math.sin(-.43*x+1.03*z-t*1.54)+.013*Math.sin(1.51*x+.91*z-t*2.21));
+ }
+ 
+ const waves=`
++uniform float uStormWater;
+ const float seaLevel=9.;
+ float waveHeight(vec2 p,float t){
+- return .072*sin(dot(p,vec2(.59,.42))-t*1.18)
+-  +.033*sin(dot(p,vec2(-.43,1.03))-t*1.54)+.013*sin(dot(p,vec2(1.51,.91))-t*2.21);
++ return (1.+1.85*uStormWater)*(.072*sin(dot(p,vec2(.59,.42))-t*1.18)
++  +.033*sin(dot(p,vec2(-.43,1.03))-t*1.54)+.013*sin(dot(p,vec2(1.51,.91))-t*2.21));
+ }
+ `;
+ 
+ export const surfaceWaves=waves+`
+ vec2 waveSlope(vec2 p,float t){
+- return .072*vec2(.59,.42)*cos(dot(p,vec2(.59,.42))-t*1.18)
++ return (1.+1.85*uStormWater)*(.072*vec2(.59,.42)*cos(dot(p,vec2(.59,.42))-t*1.18)
+   +.033*vec2(-.43,1.03)*cos(dot(p,vec2(-.43,1.03))-t*1.54)
+-  +.013*vec2(1.51,.91)*cos(dot(p,vec2(1.51,.91))-t*2.21);
++  +.013*vec2(1.51,.91)*cos(dot(p,vec2(1.51,.91))-t*2.21));
+ }
+ float lensWaterline(vec3 eye,vec3 ray,float t){
+  float eyeHeight=eye.y-seaLevel-waveHeight(eye.xz,t);
+@@ -30,6 +33,7 @@
+ 
+ export const atmosphere=`
+ uniform sampler2D uSurfaceDetail,uDaylight;
++uniform float uCoastNight;
+ // The panorama azimuth aligns its photographed sun with the underwater light.
+ const vec3 airSun=vec3(-.585058,.743008,-.325032);
+ // Rotate the panorama as a sphere. A direction-dependent UV offset shears low clouds.
+@@ -47,7 +51,15 @@
+  float alternate=atan(-skyRay.x,skyRay.z+.0000001)/6.283185307+.5;
+  vec3 primarySky=texture2D(uDaylight,vec2(azimuth+.764508,v)).rgb;
+  vec3 acrossSeam=texture2D(uDaylight,vec2(alternate+.764508,v)).rgb;
+- return mix(primarySky,acrossSeam,smoothstep(.32,.42,abs(azimuth)));
++ vec3 day=mix(primarySky,acrossSeam,smoothstep(.32,.42,abs(azimuth)));
++ float luminance=dot(day,vec3(.2126,.7152,.0722));
++ float shelf=smoothstep(.14,.8,luminance);
++ float horizonGlow=exp(-5.*max(0.,ray.y))*pow(.5+.5*ray.x,2.);
++ vec3 night=mix(vec3(.008,.018,.031),vec3(.086,.137,.208),shelf)+horizonGlow*vec3(.065,.089,.112);
++ float moment=mod(uOceanTime+2.9,23.4);
++ float flash=.74*exp(-pow((moment-2.30)/.15,2.))+.34*exp(-pow((moment-2.71)/.22,2.));
++ night+=flash*(.18+.82*shelf)*vec3(.30,.38,.51);
++ return mix(day,night,uCoastNight);
+ }
+ 
+ vec3 openSea(vec3 eye,vec3 ray){
+@@ -103,6 +115,8 @@
+  water*=1.-.18*face;
+  vec3 aerated=mix(vec3(.43,.61,.65),vec3(.91,.92,.86),clamp(crestBand*.7+lace.r*.42,0.,1.));
+  water=mix(water,aerated,clamp(foam,0.,.86));
++ water*=mix(vec3(1.),vec3(.095,.15,.23),uCoastNight);
++ water+=uCoastNight*vec3(.23,.30,.37)*clamp(foam,0.,.86);
+  vec3 horizon=daylight(normalize(vec3(ray.x,0.,ray.z)));
+  return mix(water,horizon,max(smoothstep(38.,204.,distance),smoothstep(-.007,0.,ray.y)));
+ }
+--- a/surface-foam.ts
++++ b/surface-foam.ts
+@@ -1,6 +1,6 @@
+ import * as T from 'three';
+ import type * as TT from '../../node_modules/@types/three/index';
+-import {surfaceWaves} from './surface-view';
++import {stormWater,surfaceWaves} from './surface-view';
+ 
+ export function crestFoam(clock:{value:number},detail:TT.Texture) {
+   const positions:number[]=[],indices:number[]=[],patches:number[]=[];
+@@ -154,7 +154,7 @@
+       #include <colorspace_fragment>
+     }`;
+   const material=new T.ShaderMaterial({
+-    uniforms:{uOceanTime:clock,uFoamDetail:{value:detail}},
++    uniforms:{uStormWater:stormWater,uOceanTime:clock,uFoamDetail:{value:detail}},
+     vertexShader,fragmentShader,transparent:true,depthWrite:false,side:T.DoubleSide,
+   });
+   const mesh=new T.Mesh(geometry,material);

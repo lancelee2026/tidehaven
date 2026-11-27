@@ -8,3 +8,8 @@ release/
 node_modules/
 __pycache__/
 *.pyc
+
+build-t01/
+qa/t01/*.webm
+qa/t01/troubleshoot.jpg
+qa/t01/initial.jpg

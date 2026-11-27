@@ -1,0 +1,544 @@
+{
+  "loadMs": 4557,
+  "hardware": {
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+    "pixelRatio": 1,
+    "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "viewport": [
+      1180,
+      736
+    ]
+  },
+  "performanceRun": {
+    "jsHeapBytes": 627752780,
+    "frameMs": {
+      "home": {
+        "count": 513,
+        "median": 33.29999999998836,
+        "p95": 34.20000000000073
+      },
+      "WALK": {
+        "count": 1787,
+        "median": 16.69999999999709,
+        "p95": 17.600000000002183
+      },
+      "BOAT": {
+        "count": 408,
+        "median": 16.69999999999709,
+        "p95": 17.600000000002183
+      },
+      "SWIM_SURFACE": {
+        "count": 387,
+        "median": 16.69999999999709,
+        "p95": 17.69999999999709
+      },
+      "DIVE": {
+        "count": 598,
+        "median": 16.69999999999709,
+        "p95": 17.69999999999709
+      }
+    }
+  },
+  "log": [
+    {
+      "name": "01-window-day",
+      "inside": true,
+      "p": [
+        -1.5,
+        1.62,
+        2.15
+      ],
+      "a": 0.30931203961741965,
+      "v": 0.005130349312099729,
+      "mode": "WALK",
+      "b": {
+        "x": 1,
+        "z": 48,
+        "yaw": 0,
+        "y": 8.927863932686845
+      },
+      "depth": 7.558,
+      "bag": {},
+      "frames": 84
+    },
+    {
+      "name": "02-lighthouse",
+      "inside": false,
+      "p": [
+        7.994072234501226,
+        15.13506463005945,
+        65.0567063026604
+      ],
+      "a": 0.31000005231273237,
+      "v": 0.2000000270464747,
+      "mode": "WALK",
+      "b": {
+        "x": 1,
+        "z": 48,
+        "yaw": 0,
+        "y": 8.92364713563611
+      },
+      "depth": 6.223,
+      "bag": {},
+      "frames": 485
+    },
+    {
+      "name": "03-pier",
+      "inside": false,
+      "p": [
+        1.0328521878042656,
+        11.752911027029473,
+        50.01880575074406
+      ],
+      "a": -2.6189080071237214e-9,
+      "v": -0.23000002178165022,
+      "mode": "WALK",
+      "b": {
+        "x": 1,
+        "z": 48,
+        "yaw": 0,
+        "y": 9.025160754569207
+      },
+      "depth": 2.818,
+      "bag": {},
+      "frames": 1246
+    },
+    {
+      "name": "04-boat",
+      "inside": false,
+      "p": [
+        1,
+        10.421133083614315,
+        40.81007185645805
+      ],
+      "a": 2.450558312988281,
+      "v": 0.4700000244140625,
+      "mode": "BOAT",
+      "b": {
+        "x": 1,
+        "z": 40.81007185645805,
+        "yaw": 0,
+        "y": 9.071133083614315
+      },
+      "depth": 1.35,
+      "bag": {},
+      "frames": 1462
+    },
+    {
+      "name": "05-catch",
+      "inside": false,
+      "p": [
+        0.7209599010367818,
+        6.987049733207349,
+        41.87587915263017
+      ],
+      "a": 4.560285443115235,
+      "v": -0.620000048828125,
+      "mode": "DIVE",
+      "b": {
+        "x": 1,
+        "z": 40.80767140900627,
+        "yaw": 0,
+        "y": 9.05204150519701
+      },
+      "depth": -2.101,
+      "bag": {
+        "version": 3,
+        "bag": [
+          "c4"
+        ],
+        "cargo": [],
+        "divePoints": 20,
+        "ranks": {
+          "speed": 0,
+          "endurance": 0,
+          "precision": 0,
+          "familiarity": 0
+        },
+        "task": "mixed",
+        "catches": {
+          "mixed": [
+            "c4"
+          ],
+          "trail": [],
+          "single": [],
+          "quiet": [],
+          "split": [],
+          "cucumber": [],
+          "urchin": [],
+          "abalone": [],
+          "anemone": [],
+          "coral": [],
+          "jelly": [],
+          "conch": []
+        },
+        "totals": {
+          "crab": 1,
+          "scallop": 0,
+          "cucumber": 0,
+          "urchin": 0,
+          "abalone": 0,
+          "anemone": 0,
+          "coral": 0,
+          "star": 0,
+          "fish": 0,
+          "jelly": 0,
+          "conch": 0
+        },
+        "score": 20,
+        "tasks": 0,
+        "cleared": [],
+        "assigned": true,
+        "guideSeen": false,
+        "landscape": false,
+        "extras": [],
+        "depleted": {
+          "c4": 1795767292803
+        },
+        "position": {
+          "pos": [
+            0.7209599010367818,
+            6.987049733207349,
+            41.87587915263017
+          ],
+          "yaw": 4.06028536376953,
+          "pitch": -0.620000048828125
+        }
+      },
+      "frames": 1781
+    },
+    {
+      "name": "06-resurface",
+      "inside": false,
+      "p": [
+        -3.7190854375505316,
+        9.259980173372506,
+        35.788300104316434
+      ],
+      "a": 8.570754077148441,
+      "v": 0.29999997558593744,
+      "mode": "SWIM_SURFACE",
+      "b": {
+        "x": 1,
+        "z": 40.80767140900627,
+        "yaw": 0,
+        "y": 9.021118094501368
+      },
+      "depth": 0.22,
+      "bag": {
+        "version": 3,
+        "bag": [
+          "c4"
+        ],
+        "cargo": [],
+        "divePoints": 20,
+        "ranks": {
+          "speed": 0,
+          "endurance": 0,
+          "precision": 0,
+          "familiarity": 0
+        },
+        "task": "mixed",
+        "catches": {
+          "mixed": [
+            "c4"
+          ],
+          "trail": [],
+          "single": [],
+          "quiet": [],
+          "split": [],
+          "cucumber": [],
+          "urchin": [],
+          "abalone": [],
+          "anemone": [],
+          "coral": [],
+          "jelly": [],
+          "conch": []
+        },
+        "totals": {
+          "crab": 1,
+          "scallop": 0,
+          "cucumber": 0,
+          "urchin": 0,
+          "abalone": 0,
+          "anemone": 0,
+          "coral": 0,
+          "star": 0,
+          "fish": 0,
+          "jelly": 0,
+          "conch": 0
+        },
+        "score": 20,
+        "tasks": 0,
+        "cleared": [],
+        "assigned": true,
+        "guideSeen": true,
+        "landscape": false,
+        "extras": [],
+        "depleted": {
+          "c4": 1795767292803
+        },
+        "position": {
+          "pos": [
+            -3.7190854375505316,
+            9.270691200886557,
+            35.788300104316434
+          ],
+          "yaw": 5.958524255371094,
+          "pitch": -0.04166662597656254
+        }
+      },
+      "frames": 2171
+    },
+    {
+      "name": "07-cargo",
+      "inside": false,
+      "p": [
+        1,
+        10.347804317928107,
+        40.80767140900627
+      ],
+      "a": 0,
+      "v": -0.06,
+      "mode": "BOAT",
+      "b": {
+        "x": 1,
+        "z": 40.80767140900627,
+        "yaw": 0,
+        "y": 8.997804317928107
+      },
+      "depth": 1.35,
+      "bag": {
+        "version": 3,
+        "bag": [],
+        "cargo": [
+          "c4"
+        ],
+        "divePoints": 0,
+        "ranks": {
+          "speed": 0,
+          "endurance": 0,
+          "precision": 0,
+          "familiarity": 0
+        },
+        "task": "mixed",
+        "catches": {
+          "mixed": [
+            "c4"
+          ],
+          "trail": [],
+          "single": [],
+          "quiet": [],
+          "split": [],
+          "cucumber": [],
+          "urchin": [],
+          "abalone": [],
+          "anemone": [],
+          "coral": [],
+          "jelly": [],
+          "conch": []
+        },
+        "totals": {
+          "crab": 1,
+          "scallop": 0,
+          "cucumber": 0,
+          "urchin": 0,
+          "abalone": 0,
+          "anemone": 0,
+          "coral": 0,
+          "star": 0,
+          "fish": 0,
+          "jelly": 0,
+          "conch": 0
+        },
+        "score": 20,
+        "tasks": 0,
+        "cleared": [],
+        "assigned": true,
+        "guideSeen": true,
+        "landscape": false,
+        "extras": [],
+        "depleted": {
+          "c4": 1795767292803
+        },
+        "position": {
+          "pos": [
+            -0.09047595669642995,
+            8.717363449994687,
+            40.43138858626927
+          ],
+          "yaw": 8.670205090332034,
+          "pitch": -0.10999997558593752
+        }
+      },
+      "frames": 2488
+    },
+    {
+      "name": "08-home",
+      "inside": true,
+      "p": [
+        -1.4436201485067197,
+        1.62,
+        2.146260724586222
+      ],
+      "a": 6.590815771484377,
+      "v": 0.007799999999999984,
+      "mode": "WALK",
+      "b": {
+        "x": 1,
+        "z": 48,
+        "yaw": 0,
+        "y": 8.981532247129788
+      },
+      "depth": 7.599,
+      "bag": {
+        "version": 3,
+        "bag": [],
+        "cargo": [
+          "c4"
+        ],
+        "divePoints": 0,
+        "ranks": {
+          "speed": 0,
+          "endurance": 0,
+          "precision": 0,
+          "familiarity": 0
+        },
+        "task": "mixed",
+        "catches": {
+          "mixed": [
+            "c4"
+          ],
+          "trail": [],
+          "single": [],
+          "quiet": [],
+          "split": [],
+          "cucumber": [],
+          "urchin": [],
+          "abalone": [],
+          "anemone": [],
+          "coral": [],
+          "jelly": [],
+          "conch": []
+        },
+        "totals": {
+          "crab": 1,
+          "scallop": 0,
+          "cucumber": 0,
+          "urchin": 0,
+          "abalone": 0,
+          "anemone": 0,
+          "coral": 0,
+          "star": 0,
+          "fish": 0,
+          "jelly": 0,
+          "conch": 0
+        },
+        "score": 20,
+        "tasks": 0,
+        "cleared": [],
+        "assigned": true,
+        "guideSeen": true,
+        "landscape": false,
+        "extras": [],
+        "depleted": {
+          "c4": 1795767292803
+        },
+        "position": {
+          "pos": [
+            -0.09047595669642995,
+            8.717363449994687,
+            40.43138858626927
+          ],
+          "yaw": 8.670205090332034,
+          "pitch": -0.10999997558593752
+        }
+      },
+      "frames": 3641
+    },
+    {
+      "name": "09-storm",
+      "inside": true,
+      "p": [
+        -1.4436201485067197,
+        1.62,
+        2.146260724586222
+      ],
+      "a": 6.590815771484377,
+      "v": 0.007799999999999984,
+      "mode": "WALK",
+      "b": {
+        "x": 1,
+        "z": 48,
+        "yaw": 0,
+        "y": 9.109411966028924
+      },
+      "depth": 7.788,
+      "bag": {
+        "version": 3,
+        "bag": [],
+        "cargo": [
+          "c4"
+        ],
+        "divePoints": 0,
+        "ranks": {
+          "speed": 0,
+          "endurance": 0,
+          "precision": 0,
+          "familiarity": 0
+        },
+        "task": "mixed",
+        "catches": {
+          "mixed": [
+            "c4"
+          ],
+          "trail": [],
+          "single": [],
+          "quiet": [],
+          "split": [],
+          "cucumber": [],
+          "urchin": [],
+          "abalone": [],
+          "anemone": [],
+          "coral": [],
+          "jelly": [],
+          "conch": []
+        },
+        "totals": {
+          "crab": 1,
+          "scallop": 0,
+          "cucumber": 0,
+          "urchin": 0,
+          "abalone": 0,
+          "anemone": 0,
+          "coral": 0,
+          "star": 0,
+          "fish": 0,
+          "jelly": 0,
+          "conch": 0
+        },
+        "score": 20,
+        "tasks": 0,
+        "cleared": [],
+        "assigned": true,
+        "guideSeen": true,
+        "landscape": false,
+        "extras": [],
+        "depleted": {
+          "c4": 1795767292803
+        },
+        "position": {
+          "pos": [
+            -0.09047595669642995,
+            8.717363449994687,
+            40.43138858626927
+          ],
+          "yaw": 8.670205090332034,
+          "pitch": -0.10999997558593752
+        }
+      },
+      "frames": 3723
+    }
+  ],
+  "errors": []
+}

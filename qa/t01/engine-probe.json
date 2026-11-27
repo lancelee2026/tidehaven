@@ -1,0 +1,30 @@
+[
+  {
+    "revision": "160",
+    "insertions": [
+      {
+        "token": "#if defined( SHADOWMAP_TYPE_PCF )",
+        "offset": 2590
+      },
+      {
+        "token": "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )",
+        "offset": 4437
+      }
+    ],
+    "raw2DDepthCompare": true
+  },
+  {
+    "revision": "185",
+    "insertions": [
+      {
+        "token": "#if defined( SHADOWMAP_TYPE_PCF )",
+        "offset": 238
+      },
+      {
+        "token": "#elif defined( SHADOWMAP_TYPE_PCF_SOFT )",
+        "offset": -1
+      }
+    ],
+    "raw2DDepthCompare": false
+  }
+]

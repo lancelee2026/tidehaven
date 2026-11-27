@@ -1,0 +1,6 @@
+{
+  "interrupted": "room-light.bin",
+  "message": "场景载入失败，请重试。场景加载失败 · Failed to fetch",
+  "retry": "ready",
+  "legacySavePreserved": true
+}
